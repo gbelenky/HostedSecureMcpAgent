@@ -28,7 +28,7 @@ services:
                   tools:
                     - project_connection_id: SharePointProfile
                       require_approval: never
-                      server_label: secure_mcp
+                      server_label: SharePointProfile
                       server_url: https://func-mcp-profile-27277.azurewebsites.net/runtime/webhooks/mcp
                       type: mcp
 infra:
