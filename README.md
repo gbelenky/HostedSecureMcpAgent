@@ -148,11 +148,35 @@ On first tool use, Foundry runs a one-time per-user connection sign-in and surfa
 | Confirmation required | ![Confirmation required](docs/assets/running-agent-confirmation-required.png) |
 | Auth success | ![Auth success](docs/assets/running-agent-auth-success.png) |
 
-**Known post-consent retry issue:** after consent the Playground can show
-`HTTP 400 (missing_required_parameter) Parameter: input` — the post-consent retry reached the Responses
-API without `input`. Workaround: resend the same message.
+**One-time post-consent retry (Playground only).** The screenshot below can appear **exactly once**, in the
+Foundry **Playground**, on the very first tool call **immediately after** the connection sign-in completes —
+`HTTP 400 (missing_required_parameter) Parameter: input`.
+
+*Why it happens.* The tool exposes a single **optional** `input` argument (schema `{"type":"object","properties":{"input":…},"required":[]}`).
+When the Playground auto-replays the tool call the instant consent is granted, that replay reaches the
+Responses API in the brief window before the tool arguments are repopulated, so it submits without `input`
+and the API rejects it. It is a transient artifact of the *consent → replay* handoff, **not** a bug in the
+MCP server (the server never receives this call) and it does **not** recur on later turns.
+
+*How it's handled.* The **Agent Client replays the request automatically** — the second attempt carries the
+argument and the profile renders. If you're driving the Playground by hand, simply resend the same message
+once. Outside the Playground (e.g. the **Call agent** path or a real hosted-agent client) this replay is
+automatic and the error is not surfaced.
 
 ![Missing input error after consent](docs/assets/running-agent-missing-input-error.png)
+
+*How often you'll re-consent.* After the first sign-in, the Toolbox connection stores the user's
+**access + refresh token** (`offline_access` is requested), then **silently refreshes** the short-lived
+access token as needed — you will **not** see the sign-in card again for the life of the refresh token.
+With Entra defaults that means access tokens roll over roughly every **60–90 minutes** transparently, and the
+connection keeps working for up to **~90 days** of activity before a fresh interactive sign-in is required.
+The card returns earlier only if the refresh token is **revoked** (password reset, sign-out-everywhere,
+admin revocation) or a **Conditional Access / token-lifetime policy** shortens it. These lifetimes are Entra
+defaults and are tenant-configurable.
+
+**Final result** — after the (auto-replayed) retry, the agent returns the full SharePoint + Graph profile:
+
+![SharePoint/Graph profile returned in the Playground](docs/assets/running-agent-profile-result.png)
 
 ## Observability
 
