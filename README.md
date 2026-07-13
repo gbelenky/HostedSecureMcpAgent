@@ -45,7 +45,6 @@ User ─▶ Foundry hosted agent "HostedSecureMcpAgent" (.NET 10 container, gpt-
 | [src/HostedSecureMcpAgent](src/HostedSecureMcpAgent) | **Hosted .NET 10 container agent** — loads the Foundry Toolbox in production; also supports local direct-MCP testing (`USE_DIRECT_MCP`). (csproj is named `foundry-toolbox-server-side.csproj`.) |
 | [infra](infra) | Bicep for the Function app, storage, App Insights, and AI project connection. |
 | [azure.yaml](azure.yaml) | `azd` config: the hosted agent service, the `gpt-4o` deployment, and the Foundry Toolbox `SharePointToolBox`. |
-| [src/SharePointProfileMcpServer](src/SharePointProfileMcpServer) | Original Node.js PoC (`server.js`) — **superseded** by the Functions server; kept as a reference only. |
 
 ### MCP tools
 
