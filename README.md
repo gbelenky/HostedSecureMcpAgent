@@ -164,6 +164,9 @@ union AppRequests, AppTraces, AppDependencies, AppExceptions
 
 Licensed under the [MIT License](LICENSE).
 
+> **Disclaimer:** This is a personal project by **gbelenky**. It is **not** an official Microsoft
+> product and is not endorsed by or affiliated with Microsoft. Provided "as is" without warranty.
+
 ## References
 
 - [Microsoft Entra On-Behalf-Of flow](https://learn.microsoft.com/entra/identity-platform/v2-oauth2-on-behalf-of-flow)
