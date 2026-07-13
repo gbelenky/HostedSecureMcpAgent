@@ -160,6 +160,10 @@ union AppRequests, AppTraces, AppDependencies, AppExceptions
   **.NET user-secrets** or **Key Vault** locally. Never commit or paste the value.
 - The cloud OBO path is **secret-less** (managed-identity federated credential).
 
+## License
+
+Licensed under the [MIT License](LICENSE).
+
 ## References
 
 - [Microsoft Entra On-Behalf-Of flow](https://learn.microsoft.com/entra/identity-platform/v2-oauth2-on-behalf-of-flow)
