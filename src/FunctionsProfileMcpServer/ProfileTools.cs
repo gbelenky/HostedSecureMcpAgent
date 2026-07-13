@@ -10,7 +10,6 @@ namespace FunctionsProfileMcpServer;
 
 /// <summary>
 /// MCP tools that return the signed-in user's profile via the delegated On-Behalf-Of (OBO) flow.
-/// This is the .NET Azure Functions port of the original Node.js SharePoint profile MCP server.
 /// </summary>
 public class ProfileTools(
     ILogger<ProfileTools> logger,
