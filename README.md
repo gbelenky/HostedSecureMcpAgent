@@ -130,6 +130,13 @@ managed-identity federated credential (no client secret in the cloud path). Full
 consent model, and governance (publish → Entra Agent ID) are in the
 [guide](docs/mcp-obo-hosted-agent-guide.md).
 
+> **Governed (MCAPS/SFI) tenants:** the Function runs on Flex Consumption, which needs a **reachable**
+> storage account. SFI policy forces `publicNetworkAccess: Disabled` on storage, so the host can only start
+> if the storage is reached over **private endpoints** with the Function on **VNet integration**. If the
+> agent narrates *"Calling the tool…"* but returns no profile and no consent card, the MCP server is almost
+> certainly unreachable — see *Troubleshooting → MCP server unreachable* in the
+> [guide](docs/mcp-obo-hosted-agent-guide.md) for the exact fix.
+
 ## Consent UX (deployed agent)
 
 On first tool use, Foundry runs a one-time per-user connection sign-in and surfaces a link in the chat

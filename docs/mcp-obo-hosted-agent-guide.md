@@ -418,6 +418,96 @@ is exactly what turns "revoke" from B into A.
 
 ## Troubleshooting
 
+### Agent narrates "Calling the tool…" but no profile and **no consent card** — MCP server unreachable (`tools/list` timeout)
+
+**Symptom.** In the Playground the agent replies with a plain message such as *"Calling the tool to get your
+SharePoint profile now."* then stops — no profile data, and **no sign-in / consent card ever appears**.
+
+**Why the consent card is missing (important).** The connection sign-in card is emitted by the **Foundry
+platform / Toolbox**, not by the MCP server (see *Part 3*). The platform only emits it once the Toolbox can
+**enumerate the server's tools**. If `tools/list` fails, the agent receives **zero tools**, so the model
+narrates an intention to call a tool that isn't there — and there is nothing for the platform to request
+consent *for*. So "no consent card" is a **downstream symptom of an unreachable MCP server**, not a consent bug.
+
+**Diagnosis (top-down, follow the telemetry).**
+```powershell
+# 1) Foundry PROJECT App Insights — did tools/list fail?
+az monitor app-insights query --app prj-fdr-swc-appinsights-HRAgent -g rg-fdr `
+  --analytics-query "exceptions | where timestamp > ago(3h) | where outerMessage has 'tools/list' or outerMessage has 'Initialization timed out' | project timestamp, outerMessage | order by timestamp desc" -o table
+# Look for: 'tools/list failed for SharePointProfile … Initialization timed out'
+
+# 2) Is the Function host even up? (503 or timeout == host not starting)
+Invoke-WebRequest "https://func-mcp-profile-27277.azurewebsites.net" -TimeoutSec 30 -UseBasicParsing
+
+# 3) FUNCTION App Insights — any telemetry at all? Zero rows == host never started.
+az monitor app-insights query --app appi-func-mcp-profile-27277 -g rg-fdr `
+  --analytics-query "union requests, traces | where timestamp > ago(24h) | summarize count()" -o table
+```
+
+**Root cause (this tenant).** The Function runs on **Flex Consumption (FC1)**, which *requires* a reachable
+storage account for both its deployment package **and** `AzureWebJobsStorage`. The MCAPS **SFI** policy
+initiative `MCAPSGovDeployPolicies` — definition *"SFI - Disable public network access on Storage accounts
+(excluding NSP configured resources)"*, effect **`modify`**, assigned at the tenant management group — forces
+`publicNetworkAccess: Disabled` on **every write** to the storage account. With **no private endpoint** and
+**no VNet integration**, the Flex Consumption host can't reach its own storage → host never starts → base URL
+503/timeout → `tools/list` times out → agent gets 0 tools.
+
+> Toggling `--public-network-access Enabled` does **not** stick: the activity log shows a
+> `Microsoft.Authorization/policies/modify/action` firing on the same write that re-Disables it. Do not fight
+> the policy — make the storage reachable **privately** instead.
+
+**Compliant fix — private endpoints + Flex Consumption VNet integration** (applied to this repo's deployment):
+```powershell
+$RG="rg-fdr"; $FUNC="func-mcp-profile-27277"; $ST="stmcpprofile27277"; $LOC="swedencentral"
+$STID=$(az storage account show -n $ST -g $RG --query id -o tsv)
+
+# 1) VNet + two subnets: one for private endpoints, one delegated for Flex Consumption egress
+az network vnet create -g $RG -n vnet-mcp-profile -l $LOC --address-prefixes 10.30.0.0/16
+az network vnet subnet create -g $RG --vnet-name vnet-mcp-profile -n snet-pe   --address-prefixes 10.30.1.0/24
+az network vnet subnet create -g $RG --vnet-name vnet-mcp-profile -n snet-func --address-prefixes 10.30.2.0/24 `
+  --delegations Microsoft.App/environments
+
+# 2) Private DNS zones (blob/queue/table) + VNet links
+foreach ($z in "blob","queue","table") {
+  az network private-dns zone create -g $RG -n "privatelink.$z.core.windows.net"
+  az network private-dns link vnet create -g $RG -z "privatelink.$z.core.windows.net" -n "link-$z" `
+    --virtual-network vnet-mcp-profile --registration-enabled false
+}
+
+# 3) Private endpoints for blob/queue/table + DNS zone groups
+foreach ($z in "blob","queue","table") {
+  az network private-endpoint create -g $RG -n "pe-stmcp-$z" -l $LOC `
+    --vnet-name vnet-mcp-profile --subnet snet-pe `
+    --private-connection-resource-id $STID --group-id $z --connection-name "conn-$z"
+  az network private-endpoint dns-zone-group create -g $RG --endpoint-name "pe-stmcp-$z" `
+    -n "zg-$z" --private-dns-zone "privatelink.$z.core.windows.net" --zone-name $z
+}
+
+# 4) Enable the Function's outbound VNet integration, then restart
+az functionapp vnet-integration add -g $RG -n $FUNC --vnet vnet-mcp-profile --subnet snet-func
+az functionapp restart -g $RG -n $FUNC
+```
+Storage stays `publicNetworkAccess: Disabled` (SFI-compliant) but is now reachable over the private endpoints.
+
+**Verify the fix** (all three must pass):
+```powershell
+# a) host is up
+Invoke-WebRequest "https://func-mcp-profile-27277.azurewebsites.net" -TimeoutSec 30 -UseBasicParsing   # expect 200
+
+# b) tools/list returns the tools (this is exactly what the Toolbox does)
+$key = az functionapp keys list -g rg-fdr -n func-mcp-profile-27277 --query "systemKeys.mcp_extension" -o tsv
+Invoke-WebRequest "https://func-mcp-profile-27277.azurewebsites.net/runtime/webhooks/mcp?code=$key" `
+  -Method Post -ContentType "application/json" -Headers @{Accept="application/json, text/event-stream"} `
+  -Body '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}' -TimeoutSec 30 -UseBasicParsing
+# expect 200 with get_secure_status + get_sharepoint_profile
+
+# c) private endpoints Approved
+foreach ($g in "blob","queue","table") { az network private-endpoint show -g rg-fdr -n "pe-stmcp-$g" `
+  --query "privateLinkServiceConnections[0].privateLinkServiceConnectionState.status" -o tsv }
+```
+Then in the Playground ask *"get my SharePoint profile"* → the **real** connection sign-in card appears
+(consent #1), and after sign-in the profile renders.
+
 ### Sign-in "succeeds" but the profile never returns (looping consent) — `AADSTS65005` at token exchange
 
 **Symptom.** In the Playground the consent window shows *"Authentication successful"*, but the tool never
