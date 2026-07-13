@@ -1,0 +1,19 @@
+{
+  "version": "2.0",
+  "telemetryMode": "OpenTelemetry",
+  "logging": {
+    "logLevel": {
+      "default": "Information"
+    }
+  },
+  "extensions": {
+    "mcp": {
+      "instructions": "Returns the signed-in user's SharePoint user profile and Microsoft Graph /me profile using delegated On-Behalf-Of (OBO). Also exposes a simple secure-status check.",
+      "serverName": "sharepoint-profile-mcp-server",
+      "serverVersion": "1.0.0",
+      "system": {
+        "webhookAuthorizationLevel": "Anonymous"
+      }
+    }
+  }
+}

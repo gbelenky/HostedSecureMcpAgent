@@ -1,0 +1,34 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/microsoft/AgentSchema/refs/heads/main/schemas/v1.0/ContainerAgent.yaml
+
+kind: hosted
+name: HostedSecureMcpAgent
+description: |
+    Agent Framework agent that consumes a Foundry Toolbox as server-side tools. The hosting layer connects to the toolbox's managed MCP proxy at startup and injects its tools into every request, and the Foundry platform executes the tool calls.
+metadata:
+    tags:
+        - AI Agent Hosting
+        - Responses Protocol
+        - Agent Framework
+        - Toolbox
+        - MCP
+        - Server-Side Tools
+        - .NET
+protocols:
+    - protocol: responses
+      version: 2.0.0
+resources:
+    cpu: "0.5"
+    memory: 1Gi
+environment_variables:
+    - name: AZURE_AI_MODEL_DEPLOYMENT_NAME
+      value: gpt-4o
+    # Foundry Toolbox name (created from azure.yaml `toolboxes:` at `azd provision`). The hosting
+    # layer connects to {FOUNDRY_PROJECT_ENDPOINT}/toolboxes/SharePointToolBox/mcp and the Foundry
+    # platform brokers each tool call with the SharePointProfile connection's per-user OAuth token
+    # (OAuth identity pass-through / OBO).
+    - name: TOOLBOX_NAME
+      value: SharePointToolBox
+code_configuration:
+    runtime: dotnet_10
+    entry_point: foundry-toolbox-server-side.dll
+    dependency_resolution: remote_build

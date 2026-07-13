@@ -1,0 +1,16 @@
+{
+  "name": "sharepoint-profile-mcp-server",
+  "version": "1.0.0",
+  "private": true,
+  "description": "HTTP MCP server that returns the signed-in user's SharePoint/Graph profile using OBO.",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "@azure/msal-node": "^3.7.3"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

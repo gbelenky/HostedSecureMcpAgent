@@ -1,0 +1,41 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Debug Agent (.NET, direct MCP)",
+      "type": "coreclr",
+      "request": "launch",
+      "preLaunchTask": "build (agent)",
+      "program": "${workspaceFolder}/src/HostedSecureMcpAgent/bin/Debug/net10.0/foundry-toolbox-server-side.dll",
+      "cwd": "${workspaceFolder}/src/HostedSecureMcpAgent",
+      "console": "integratedTerminal",
+      "stopAtEntry": false,
+      "logging": {
+        "moduleLoad": false
+      },
+      "env": {
+        "ASPNETCORE_ENVIRONMENT": "Development"
+      }
+    },
+    {
+      "name": "Attach to MCP Server (.NET Functions)",
+      "type": "coreclr",
+      "request": "attach",
+      "processId": "${command:azureFunctions.pickProcess}",
+      "preLaunchTask": "func: host start",
+      "logging": {
+        "moduleLoad": false
+      }
+    }
+  ],
+  "compounds": [
+    {
+      "name": "Debug Agent + MCP Server",
+      "configurations": [
+        "Attach to MCP Server (.NET Functions)",
+        "Debug Agent (.NET, direct MCP)"
+      ],
+      "stopAll": true
+    }
+  ]
+}

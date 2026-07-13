@@ -1,0 +1,23 @@
+{
+  "inputs": [
+    {
+      "type": "promptString",
+      "id": "obo-user-token",
+      "description": "User assertion token for OBO testing. Get it with: az account get-access-token --resource api://5ffeb964-c3b9-4681-88c9-4a3d84a9a662 --query accessToken -o tsv",
+      "password": true
+    }
+  ],
+  "servers": {
+    "local-profile-mcp": {
+      "type": "http",
+      "url": "http://localhost:7071/runtime/webhooks/mcp"
+    },
+    "local-profile-mcp-obo": {
+      "type": "http",
+      "url": "http://localhost:7071/runtime/webhooks/mcp",
+      "headers": {
+        "Authorization": "Bearer ${input:obo-user-token}"
+      }
+    }
+  }
+}

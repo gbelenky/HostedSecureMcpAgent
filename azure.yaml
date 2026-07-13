@@ -1,0 +1,36 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/Azure/azure-dev/main/schemas/v1.0/azure.yaml.json
+
+requiredVersions:
+    extensions:
+        azure.ai.agents: '>=0.1.0-preview'
+name: ai-foundry-starter-basic
+services:
+    HostedSecureMcpAgent:
+        project: src/HostedSecureMcpAgent
+        host: azure.ai.agent
+        language: csharp
+        config:
+            container:
+                resources:
+                    cpu: "0.5"
+                    memory: 1Gi
+            deployments:
+                - model:
+                    format: OpenAI
+                    name: gpt-4o
+                    version: "2024-11-20"
+                  name: gpt-4o
+                  sku:
+                    capacity: 50
+                    name: GlobalStandard
+            toolboxes:
+                - name: SharePointToolBox
+                  tools:
+                    - project_connection_id: SharePointProfile
+                      require_approval: never
+                      server_label: secure_mcp
+                      server_url: https://func-mcp-profile-27277.azurewebsites.net/runtime/webhooks/mcp
+                      type: mcp
+infra:
+    provider: bicep
+    path: ./infra

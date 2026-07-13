@@ -1,0 +1,32 @@
+# Build output
+bin/
+obj/
+TestResults/
+
+# Node
+node_modules/
+
+# Local runtime state / emulator
+.azurite/
+.checkpoints/
+.pw/
+
+# Secrets & local config
+.env
+local.settings.json
+**/local.settings.json
+
+# Deployment artifacts
+*.zip
+
+# Azure / azd
+.azure
+
+# IDE
+.vs/
+*.user
+*.suo
+
+# VS Code: share tasks/launch/mcp, but not per-user state
+.vscode/*.log
+.history/

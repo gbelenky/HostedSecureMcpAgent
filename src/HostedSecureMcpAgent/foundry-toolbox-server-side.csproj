@@ -1,0 +1,26 @@
+﻿<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>FoundryToolboxServerSide</RootNamespace>
+    <AssemblyName>foundry-toolbox-server-side</AssemblyName>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <NoWarn>$(NoWarn);NU1903;NU1605;MAAI001</NoWarn>
+    <UserSecretsId>1d1c2415-d7b0-4b5d-9bcc-f7281d43df99</UserSecretsId>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Agent Framework hosting — provides AgentHost, AddFoundryResponses, MapFoundryResponses,
+         and AddFoundryToolboxes for consuming Foundry Toolboxes. -->
+    <PackageReference Include="Microsoft.Agents.AI.Foundry.Hosting" Version="1.12.0-preview.260629.1" />
+    <!-- Foundry SDK — provides AIProjectClient and AsAIAgent. -->
+    <PackageReference Include="Azure.AI.Projects" Version="2.1.0-beta.3" />
+    <!-- Direct MCP client (Option B, USE_DIRECT_MCP): local agent -> MCP server without a Toolbox. -->
+    <PackageReference Include="ModelContextProtocol.Core" Version="1.4.0" />
+    <PackageReference Include="Azure.Identity" Version="1.21.0" />
+    <!-- .env file support for local development. -->
+    <PackageReference Include="DotNetEnv" Version="3.1.1" />
+  </ItemGroup>
+
+</Project>

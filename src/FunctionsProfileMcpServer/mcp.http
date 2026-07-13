@@ -1,0 +1,106 @@
+@host = http://localhost:7071
+@mcp = {{host}}/runtime/webhooks/mcp
+
+### 1. initialize (capture the Mcp-Session-Id response header)
+# @name initialize
+POST {{mcp}}
+Content-Type: application/json
+Accept: application/json, text/event-stream
+
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "initialize",
+  "params": {
+    "protocolVersion": "2025-06-18",
+    "capabilities": {},
+    "clientInfo": { "name": "rest-client", "version": "1.0.0" }
+  }
+}
+
+### capture the session id from the initialize response header
+@sessionId = {{initialize.response.headers.Mcp-Session-Id}}
+
+### 2. notifications/initialized (completes the handshake -> expect HTTP 202)
+POST {{mcp}}
+Content-Type: application/json
+Accept: application/json, text/event-stream
+Mcp-Session-Id: {{sessionId}}
+
+{
+  "jsonrpc": "2.0",
+  "method": "notifications/initialized"
+}
+
+### 3. tools/list
+POST {{mcp}}
+Content-Type: application/json
+Accept: application/json, text/event-stream
+Mcp-Session-Id: {{sessionId}}
+
+{
+  "jsonrpc": "2.0",
+  "id": 2,
+  "method": "tools/list"
+}
+
+### 4. tools/call -> get_secure_status
+POST {{mcp}}
+Content-Type: application/json
+Accept: application/json, text/event-stream
+Mcp-Session-Id: {{sessionId}}
+
+{
+  "jsonrpc": "2.0",
+  "id": 3,
+  "method": "tools/call",
+  "params": {
+    "name": "get_secure_status",
+    "arguments": {}
+  }
+}
+
+### 5. tools/call -> get_sharepoint_profile
+POST {{mcp}}
+Content-Type: application/json
+Accept: application/json, text/event-stream
+Mcp-Session-Id: {{sessionId}}
+
+{
+  "jsonrpc": "2.0",
+  "id": 4,
+  "method": "tools/call",
+  "params": {
+    "name": "get_sharepoint_profile",
+    "arguments": {}
+  }
+}
+
+###############################################################################
+# Optional: forward a real user bearer token (simulates Foundry OAuth identity
+# passthrough / App Service Easy Auth).
+#
+# To test the REAL OBO exchange locally, set AZURE_TENANT_ID, OBO_CLIENT_ID and
+# OBO_CLIENT_SECRET in local.settings.json, then mint a user assertion token:
+#   az account get-access-token --resource api://<OBO_CLIENT_ID> --query accessToken -o tsv
+# Paste it below. The server exchanges it for a Graph / SharePoint token via OBO.
+# (Without those env vars, the local dev identity is used instead — not a true OBO test.)
+###############################################################################
+
+### 6. tools/call with a forwarded bearer token (user assertion for OBO)
+@userToken = PASTE_A_USER_ACCESS_TOKEN_HERE
+POST {{mcp}}
+Content-Type: application/json
+Accept: application/json, text/event-stream
+Mcp-Session-Id: {{sessionId}}
+Authorization: Bearer {{userToken}}
+
+{
+  "jsonrpc": "2.0",
+  "id": 5,
+  "method": "tools/call",
+  "params": {
+    "name": "get_sharepoint_profile",
+    "arguments": {}
+  }
+}

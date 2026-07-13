@@ -1,0 +1,133 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Start Local Stack + Inspector",
+      "detail": "One-click: Azurite -> MCP server -> agent -> Agent Inspector (in sequence).",
+      "dependsOrder": "sequence",
+      "dependsOn": [
+        "Start Azurite",
+        "Start MCP Server",
+        "Run Agent (direct MCP)",
+        "Open Agent Inspector"
+      ],
+      "problemMatcher": []
+    },
+    {
+      "label": "Start Azurite",
+      "type": "shell",
+      "command": "npx --yes azurite --silent --location ${workspaceFolder}/.azurite --blobPort 10000 --queuePort 10001 --tablePort 10002",
+      "isBackground": true,
+      "problemMatcher": {
+        "pattern": [
+          { "regexp": "^.*$", "file": 0, "location": 1, "message": 2 }
+        ],
+        "background": {
+          "activeOnStart": true,
+          "beginsPattern": ".*",
+          "endsPattern": "successfully listening"
+        }
+      }
+    },
+    {
+      "label": "Start MCP Server",
+      "type": "shell",
+      "command": "func start",
+      "options": {
+        "cwd": "${workspaceFolder}/src/FunctionsProfileMcpServer"
+      },
+      "isBackground": true,
+      "problemMatcher": {
+        "pattern": [
+          { "regexp": "^.*$", "file": 0, "location": 1, "message": 2 }
+        ],
+        "background": {
+          "activeOnStart": true,
+          "beginsPattern": ".*",
+          "endsPattern": "Worker process started and initialized|Application started|Now listening on"
+        }
+      }
+    },
+    {
+      "label": "Run Agent (direct MCP)",
+      "type": "shell",
+      "command": "dotnet run",
+      "options": {
+        "cwd": "${workspaceFolder}/src/HostedSecureMcpAgent"
+      },
+      "isBackground": true,
+      "problemMatcher": {
+        "pattern": [
+          { "regexp": "^.*$", "file": 0, "location": 1, "message": 2 }
+        ],
+        "background": {
+          "activeOnStart": true,
+          "beginsPattern": ".*",
+          "endsPattern": "Application started|Now listening on"
+        }
+      }
+    },
+    {
+      "label": "Open Agent Inspector",
+      "type": "shell",
+      "command": "echo '${input:openAgentInspector}'",
+      "presentation": { "reveal": "never" },
+      "problemMatcher": []
+    },
+    {
+      "label": "Terminate All Tasks",
+      "type": "shell",
+      "command": "echo ${input:terminate}",
+      "problemMatcher": []
+    },
+    {
+      "label": "build (agent)",
+      "type": "process",
+      "command": "dotnet",
+      "args": [
+        "build",
+        "${workspaceFolder}/src/HostedSecureMcpAgent/foundry-toolbox-server-side.csproj",
+        "/property:GenerateFullPaths=true",
+        "/consoleloggerparameters:NoSummary"
+      ],
+      "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "build (functions)",
+      "type": "process",
+      "command": "dotnet",
+      "args": [
+        "build",
+        "${workspaceFolder}/src/FunctionsProfileMcpServer/FunctionsProfileMcpServer.csproj",
+        "/property:GenerateFullPaths=true",
+        "/consoleloggerparameters:NoSummary"
+      ],
+      "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "func: host start",
+      "type": "func",
+      "command": "host start",
+      "options": {
+        "cwd": "${workspaceFolder}/src/FunctionsProfileMcpServer"
+      },
+      "isBackground": true,
+      "dependsOn": ["build (functions)", "Start Azurite"],
+      "problemMatcher": "$func-dotnet-default"
+    }
+  ],
+  "inputs": [
+    {
+      "id": "openAgentInspector",
+      "type": "command",
+      "command": "ai-mlstudio.openTestTool",
+      "args": { "triggeredFrom": "tasks", "port": 8088 }
+    },
+    {
+      "id": "terminate",
+      "type": "command",
+      "command": "workbench.action.tasks.terminate",
+      "args": "terminateAll"
+    }
+  ]
+}
