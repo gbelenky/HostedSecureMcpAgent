@@ -15,11 +15,11 @@ The MCP server is an **Azure Functions (.NET 10 isolated)** app built on the off
 ## Architecture
 
 ```
-User ─▶ Foundry agent "HostedSecureMcpAgent" (declarative prompt agent, gpt-4o)
-          │  inline MCP tool (server_label: secure_mcp, require_approval: never)
+User ─▶ Foundry hosted agent "HostedSecureMcpAgent" (.NET 10 container, gpt-4o)
+          │  loads Foundry Toolbox "SharePointToolBox" (AddFoundryToolboxes)
           ▼
-        Foundry connection "SharePointProfile"  (OAuth2 / RemoteTool)
-          │  OAuth identity pass-through: forwards the user's delegated MCP token
+        Foundry Toolbox proxy  {endpoint}/toolboxes/SharePointToolBox/mcp
+          │  binds connection "SharePointProfile" (OAuth2); per-user identity pass-through
           ▼
         Azure Functions MCP server (func-mcp-profile-27277)
           │  On-Behalf-Of exchange
@@ -27,23 +27,24 @@ User ─▶ Foundry agent "HostedSecureMcpAgent" (declarative prompt agent, gpt-
         SharePoint User Profile (UPS)  +  Microsoft Graph /me
 ```
 
-- **Deployed shape** (see `scripts/deploy-agent.ps1` + `infra/agent-prompt.json`): a **declarative
-  `prompt` agent** with an **inline MCP tool** bound to the Foundry connection `SharePointProfile`.
-  Identity pass-through/OBO is a declarative-agent platform feature — a hosted *code* agent authenticates
-  with its own managed identity and does **not** forward the end-user identity, so `azd deploy` must **not**
-  be used for this agent (it would create a `hosted` agent and fail with a kind mismatch).
-- **`src/HostedSecureMcpAgent`** is a .NET 10 code agent kept for **local direct-MCP testing**
-  (`USE_DIRECT_MCP`) — it attaches the local MCP server directly as agent tools with a developer-identity
-  bearer (no Foundry connection, no pass-through).
+- **Deployed shape:** a **hosted (`kind: hosted`) .NET 10 container agent** that loads the Foundry
+  **Toolbox `SharePointToolBox`** via `AddFoundryToolboxes` (see `src/HostedSecureMcpAgent/Program.cs`).
+  The toolbox binds the Foundry connection `SharePointProfile`, and the Foundry platform brokers each tool
+  call with the user's per-user OAuth token (**identity pass-through / OBO**). Deployed with **`azd`**.
+- **Critical:** OBO pass-through works **only** through a Foundry Toolbox — **never** an inline
+  in-container MCP tool, which would execute as the container's managed identity and never see the user's
+  token. See the guide's *"Critical finding — use a TOOLBOX"*.
+- **Local-only mode:** `USE_DIRECT_MCP` attaches the local MCP server directly as agent tools with a
+  developer-identity bearer (no toolbox, no pass-through) for fully-local testing.
 
 ## Components
 
 | Path | Role |
 | --- | --- |
 | [src/FunctionsProfileMcpServer](src/FunctionsProfileMcpServer) | **Canonical MCP server** — Azure Functions .NET 10 isolated; does the OBO exchange. |
-| [src/HostedSecureMcpAgent](src/HostedSecureMcpAgent) | .NET 10 code agent for local direct-MCP testing. (csproj is named `foundry-toolbox-server-side.csproj`.) |
-| [infra](infra) | Bicep for the Function app, storage, App Insights, AI project connection; `agent-prompt.json` is the declarative agent definition. |
-| [scripts/deploy-agent.ps1](scripts/deploy-agent.ps1) | Deploys/updates the declarative prompt agent and runs a live profile-call smoke test. |
+| [src/HostedSecureMcpAgent](src/HostedSecureMcpAgent) | **Hosted .NET 10 container agent** — loads the Foundry Toolbox in production; also supports local direct-MCP testing (`USE_DIRECT_MCP`). (csproj is named `foundry-toolbox-server-side.csproj`.) |
+| [infra](infra) | Bicep for the Function app, storage, App Insights, and AI project connection. |
+| [azure.yaml](azure.yaml) | `azd` config: the hosted agent service, the `gpt-4o` deployment, and the Foundry Toolbox `SharePointToolBox`. |
 | [src/SharePointProfileMcpServer](src/SharePointProfileMcpServer) | Original Node.js PoC (`server.js`) — **superseded** by the Functions server; kept as a reference only. |
 
 ### MCP tools
@@ -113,9 +114,16 @@ To run the genuine exchange locally, set `AZURE_TENANT_ID`, `OBO_CLIENT_ID`, `OB
 cd src/FunctionsProfileMcpServer
 func azure functionapp publish func-mcp-profile-27277 --dotnet-version 10.0
 
-# Declarative agent (NOT azd deploy — see Architecture)
-./scripts/deploy-agent.ps1
+# Hosted agent + Foundry Toolbox (from repo root)
+az login
+azd up            # provisions (creates the Toolbox from azure.yaml) + deploys the container agent
+# or: azd deploy  # rebuild + re-version the hosted agent only
 ```
+
+The Foundry Toolbox `SharePointToolBox` is declared in [azure.yaml](azure.yaml) and created/updated at
+`azd provision`; confirm its default version exposes exactly one `mcp` tool bound to
+`project_connection_id: SharePointProfile` before deploying (portal **Toolboxes** blade or the toolboxes
+data-plane API — see the [guide](docs/mcp-obo-hosted-agent-guide.md)).
 
 In Azure, the Function app uses `host.json` → `webhookAuthorizationLevel: Anonymous` (no system key); auth
 is enforced by the forwarded bearer + `REQUIRED_SCOPE`, and OBO signs its client assertion with a
